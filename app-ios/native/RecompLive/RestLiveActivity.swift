@@ -257,10 +257,19 @@ struct RestLiveActivity: Widget {
                         .frame(width: 38, alignment: .trailing)
                 }
             } minimal: {
+                // versione minima (per esempio con la musica accesa): anello argento che si svuota durante il recupero,
+                // pieno con il manubrio a «Via!»
                 ZStack {
                     Circle().fill(lime.opacity(0.2))
+                    if finito {
+                        Circle().stroke(lime, lineWidth: 2.5)
+                    } else {
+                        ProgressView(timerInterval: progressSpan(s), countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                            .progressViewStyle(.circular)
+                            .tint(lime)
+                    }
                     Image(systemName: iconaStato(finito))
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundColor(lime)
                 }
                 .frame(width: 22, height: 22)
