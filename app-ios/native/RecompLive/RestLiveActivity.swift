@@ -5,7 +5,6 @@ import WidgetKit
 
 // Estensione che disegna la Live Activity del recupero:
 // - schermata di blocco dell'iPhone (famiglia .medium);
-// - Smart Stack dell'Apple Watch (famiglia .small, watchOS 11 o successivo);
 // - Dynamic Island sui modelli che ce l'hanno.
 @main
 struct RecompLiveWidgets: WidgetBundle {
@@ -18,19 +17,6 @@ private let inchiostro = Color(red: 0.071, green: 0.071, blue: 0.078) // testo s
 // intervallo sempre valido anche a recupero finito (un intervallo rovesciato chiuderebbe l'estensione)
 private func span(_ end: Date) -> ClosedRange<Date> { min(Date(), end)...end }
 private func progressSpan(_ s: RestAttributes.ContentState) -> ClosedRange<Date> { min(s.start, s.end)...s.end }
-
-// Sceglie il disegno in base a dove compare: Apple Watch o iPhone
-struct RestActivityView: View {
-    let context: ActivityViewContext<RestAttributes>
-    @Environment(\.activityFamily) private var family
-
-    var body: some View {
-        switch family {
-        case .small: RestWatchView(context: context)
-        default: RestLockScreen(context: context)
-        }
-    }
-}
 
 // tra una serie e l'altra (mode «go») o quando il timer è arrivato a zero: mostra «Via!» con la serie da fare
 private func traLeSerie(_ s: RestAttributes.ContentState) -> Bool { s.mode == "go" }
@@ -155,47 +141,10 @@ struct RestLockScreen: View {
     }
 }
 
-// Apple Watch: Smart Stack. Tre righe a tutta larghezza (etichetta con icona, timer o serie, esercizio):
-// l'icona non ruba più spazio al nome dell'esercizio, che si rimpicciolisce invece di essere tagliato.
-struct RestWatchView: View {
-    let context: ActivityViewContext<RestAttributes>
-
-    var body: some View {
-        let s = context.state
-        let finito = recuperoFinito(context)
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 5) {
-                Image(systemName: iconaStato(finito))
-                    .font(.system(size: 11, weight: .bold))
-                Text(finito ? "PROSSIMA SERIE" : "RECUPERO")
-                    .font(.system(size: 12, weight: .bold)).tracking(0.6)
-                Spacer(minLength: 0)
-                if let c = conteggio(s) { Text(c).font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(0.6)) }
-            }
-            .foregroundColor(lime)
-            Group {
-                if finito {
-                    Text(s.exercise).foregroundColor(.white).minimumScaleFactor(0.5)
-                } else {
-                    Text(timerInterval: span(s.end), countsDown: true).foregroundColor(.white)
-                }
-            }
-            .font(.system(size: finito ? 20 : 27, weight: .heavy, design: .rounded))
-            .monospacedDigit().lineLimit(1)
-            Text(finito ? s.detail : s.exercise)
-                .font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.75))
-                .lineLimit(1).minimumScaleFactor(0.6)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-}
-
 struct RestLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RestAttributes.self) { context in
-            RestActivityView(context: context)
+            RestLockScreen(context: context)
                 .activityBackgroundTint(Color.black.opacity(0.85))
                 .activitySystemActionForegroundColor(lime)
                 .widgetURL(IndirizzoApp.url("scheda?corrente=1")) // toccandola l'app si apre sulla Scheda, sull'esercizio che stai facendo
@@ -319,6 +268,7 @@ struct RestLiveActivity: Widget {
             .keylineTint(lime)
             .widgetURL(IndirizzoApp.url("scheda?corrente=1"))
         }
-        .supplementalActivityFamilies([.small]) // layout dedicato per lo Smart Stack dell'Apple Watch
+        // niente layout dedicato per lo Smart Stack dell'orologio (.supplementalActivityFamilies([.small])): tolto il
+        // 29/11/2026 perché iOS ridisegnava l'isola 96 volte invece di 72 a ogni tocco (~1,35 s invece di ~1,0 s)
     }
 }
