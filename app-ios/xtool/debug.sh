@@ -18,6 +18,10 @@
 #   debug.sh stato "<azioni>" <schermata> [scorri] [--foto]   una prova sola: lo stato dell'app in testo (numeri esatti)
 #   debug.sh crash              gli ultimi crash di Recomp, con il punto del codice
 #   debug.sh isola [secondi]    prova della Dynamic Island: tocchi i pulsanti e si vedono i millisecondi di ogni tocco
+#   debug.sh orologio info | registro [secondi] [filtro] | foto <file.png> [secondi]
+#                               l'Apple Watch attraverso l'iPhone: modello, registro di sistema in diretta (filtro = solo le
+#                               righe che lo contengono, per esempio RecompWatch), screenshot: lo fai tu sull'orologio (tasto
+#                               laterale + corona) e lo prendo dalle Foto dell'iPhone (quello diretto su watchOS 27 non va)
 #   Alla fine «debug.sh apri oggi» rimette l'app normale (in prova resta la scritta rossa MODALITÀ PROVA).
 #   debug.sh chiudi             ferma il tunnel
 set -uo pipefail
@@ -145,6 +149,10 @@ PY
     tunnel_attivo || bash "$QUI/debug.sh" prepara >/dev/null 2>&1
     B="$(bundle)"; [ -n "$B" ] || { echo "Recomp non risulta installata sull'iPhone."; exit 1; }
     "$PMD" "$QUI/giro.py" "$B" "$LAVORO" --isola "${2:-90}"
+    ;;
+  orologio)
+    shift
+    CONNESSIONE_IPHONE="$(wifi_attivo && echo Network)" WATCH_UDID="$WATCH_UDID" "$PMD" "$QUI/orologio_debug.py" "${@:-info}"
     ;;
   crash)
     # gli ultimi crash di Recomp sull'iPhone, con la riga del codice dove si è fermata

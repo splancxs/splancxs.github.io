@@ -51,7 +51,12 @@ raggiunge il servizio Apple di Windows su `127.0.0.1:27015` senza altro. Se «No
 **Apple Devices** su Windows e collega e sblocca l'iPhone. Senza la rete mirrored serve `windows\porta.ps1` (amministratore).
 
 Non esiste un simulatore dell'Apple Watch su Windows: si prova sull'orologio vero. Screenshot dell'orologio: app Watch
-dell'iPhone → Generali → Abilita screenshot, poi tasto laterale + corona insieme (finiscono in Foto sull'iPhone).
+dell'iPhone → Generali → Abilita screenshot, poi tasto laterale + corona insieme (finiscono in Foto sull'iPhone, cartella
+DCIM/1xxIMPRT). **Debug dell'orologio dal PC** (`orologio_debug.py`, attraverso l'iPhone, anche in Wi-Fi dopo
+`debug.ps1 prepara wifi`): `debug.ps1 orologio info`, `debug.ps1 orologio registro 30 RecompWatch` (registro di sistema
+dell'orologio, filtrato), `debug.ps1 orologio foto C:\percorso\foto.png` (aspetta lo screenshot fatto sull'orologio e lo
+prende dalle Foto dell'iPhone). Lo screenshot diretto non va: su watchOS 27 serve l'immagine sviluppatore come cryptex, che
+vuole un tunnel RSD verso l'orologio, e attraverso l'iPhone non si apre (provato il 29/11/2026).
 
 ## Debug sul telefono, dal PC
 
