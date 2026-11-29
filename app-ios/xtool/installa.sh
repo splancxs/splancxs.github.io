@@ -40,6 +40,7 @@ if [ "$COSA" != compila ]; then
     # Recomp aperta sull'iPhone (spesso lanciata dal debug) blocca l'installazione al 98%: la chiudo prima
     timeout 20 "$PMD" -m pymobiledevice3 developer dvt pkill --tunnel '' RecompNuova >/dev/null 2>&1 || true
     pkill -f "pymobiledevice3 remote tunneld" || true
+    pkill -f "usbmux_wifi.py" || true        # anche il servizio Wi-Fi del debug, se c'era
     echo "Ho fermato il tunnel del debug: dopo l'installazione rilancia «debug.ps1 prepara»."
     sleep 2
   fi

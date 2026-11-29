@@ -2,7 +2,9 @@
 # Debug di Recomp sull'iPhone dal PC Windows (dentro WSL), senza Mac: aprire l'app su una schermata, fare uno screenshot,
 # leggere il registro dell'app. Serve l'iPhone collegato col cavo, sbloccato, con la Modalità sviluppatore.
 #
-#   debug.sh prepara            una volta per sessione: tunnel verso l'iPhone (iOS 17+) e immagine sviluppatore di Apple
+#   debug.sh prepara [wifi]     una volta per sessione: tunnel verso l'iPhone (iOS 17+) e immagine sviluppatore di Apple;
+#                               con «wifi» SENZA CAVO (iPhone sbloccato, schermo acceso, stessa rete): poi tutti i comandi
+#                               passano dal Wi-Fi finché non fai «debug.sh chiudi»
 #   debug.sh apri <cosa>        rilancia l'app su una schermata: oggi, piano, scheda, progressi, profilo, coach, settimana,
 #                               pasto:3 (finestra del pasto della fascia 3 di oggi), cibo:3:1, aggiungi:3 (vedi Registro.swift)
 #   debug.sh foto <file.png>    screenshot dell'iPhone (percorso Linux, per esempio /mnt/c/Users/…/foto.png)
@@ -23,7 +25,11 @@ QUI="$(cd "$(dirname "$0")" && pwd)"
 . "$QUI/config.sh"
 PHONE_ID=io.github.splancxs.recomp.prova
 pkill -x usbmuxd 2>/dev/null || true
-if [ "$(wslinfo --networking-mode 2>/dev/null || true)" = mirrored ]; then
+PORTA_WIFI=27102                                  # il «servizio Apple» in Wi-Fi del debug (installa.sh usa la 27101)
+wifi_attivo() { pgrep -f "usbmux_wifi.py .* $PORTA_WIFI " >/dev/null; }
+if wifi_attivo; then
+  export USBMUXD_SOCKET_ADDRESS="127.0.0.1:$PORTA_WIFI"   # debug senza cavo («debug.sh prepara wifi»)
+elif [ "$(wslinfo --networking-mode 2>/dev/null || true)" = mirrored ]; then
   export USBMUXD_SOCKET_ADDRESS="127.0.0.1:27015"
 else
   export USBMUXD_SOCKET_ADDRESS="$(ip route list default | awk '{print $3}'):27015"
@@ -45,7 +51,35 @@ bundle() {
 
 case "${1:-}" in
   prepara)
-    if ! tunnel_attivo; then
+    if [ "${2:-}" = wifi ]; then
+      # SENZA CAVO: usbmux_wifi.py (con il heartbeat) fa da servizio Apple e il tunnel passa da lì (con la ricerca Bonjour
+      # di tunneld da sola il tunnel in Wi-Fi non parte). Serve il record di abbinamento del cavo, come per installa.sh wifi.
+      pkill -f "pymobiledevice3 remote tunneld" 2>/dev/null; pkill -f "usbmux_wifi.py" 2>/dev/null; sleep 1
+      LOCK=/mnt/c/ProgramData/Apple/Lockdown; RECP="$HOME/.pymobiledevice3"
+      mkdir -p "$RECP" && chmod 700 "$RECP"
+      for f in "$LOCK"/*-*.plist; do [ -e "$f" ] && cp -u "$f" "$RECP/" && chmod 600 "$RECP/$(basename "$f")"; done
+      echo "Cerco l'iPhone in Wi-Fi (dev'essere sbloccato, con lo schermo acceso)…"
+      TROVATO="$(timeout 40 "$PMD" - <<'PY' 2>/dev/null || true
+import asyncio
+from pymobiledevice3.lockdown import get_mobdev2_lockdowns
+async def main():
+    async for ip, l in get_mobdev2_lockdowns():
+        if l.all_values.get("DeviceClass") == "iPhone":
+            print(l.udid, ip); return
+asyncio.run(main())
+PY
+)"
+      [ -n "$TROVATO" ] || { echo "Non trovo l'iPhone in Wi-Fi: sbloccalo, schermo acceso, stessa rete del PC."; exit 1; }
+      read -r UDIDW IPW <<<"$TROVATO"
+      setsid nohup python3 "$QUI/usbmux_wifi.py" "$IPW" "$UDIDW" $PORTA_WIFI "$RECP/$UDIDW.plist" "$LOCK/SystemConfiguration.plist" \
+        >"$LAVORO/usbmux_wifi_debug.log" 2>&1 < /dev/null &
+      sleep 4
+      export USBMUXD_SOCKET_ADDRESS="127.0.0.1:$PORTA_WIFI"
+      echo "Avvio il tunnel verso l'iPhone in Wi-Fi ($IPW)…"
+      setsid nohup "${P3[@]}" remote tunneld --no-usb --no-wifi --no-mobdev2 --usbmux --usbmux-address "$USBMUXD_SOCKET_ADDRESS" \
+        >"$REG" 2>&1 < /dev/null &
+      for i in $(seq 1 10); do sleep 2; curl -s http://127.0.0.1:49151/ | grep -q tunnel-address && break; done
+    elif ! tunnel_attivo; then
       echo "Avvio il tunnel verso l'iPhone…"
       setsid nohup "${P3[@]}" remote tunneld >"$REG" 2>&1 < /dev/null &
       sleep 6
@@ -125,7 +159,8 @@ case "${1:-}" in
     ;;
   chiudi)
     pkill -f "pymobiledevice3 remote tunneld" && echo "Tunnel fermato." || echo "Il tunnel non era attivo."
+    pkill -f "usbmux_wifi.py .* $PORTA_WIFI " && echo "Servizio Wi-Fi del debug fermato." || true
     ;;
   *)
-    sed -n 2,18p "$0"; exit 1 ;;
+    sed -n 2,20p "$0"; exit 1 ;;
 esac

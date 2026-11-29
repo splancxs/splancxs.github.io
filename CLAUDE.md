@@ -41,6 +41,8 @@ https://splancxs.github.io) resta come visualizzatore da PC o tablet.
   Per provare in fretta (prima del telefono): `debug.ps1 controlli` (conti sul PC, 3 s), `debug.ps1 stato "<azioni>" <schermata>`
   (stato dell'app in testo, numeri esatti, 6 s), `debug.ps1 giro <cartella>` (tutto `giro.txt`: testo + screenshot, ~1,5 min),
   `debug.ps1 crash`. Il testo dello stato è più affidabile degli screenshot per i numeri; gli screenshot servono per la grafica.
+  **Debug senza cavo**: `debug.ps1 prepara wifi` (iPhone sbloccato, schermo acceso, stessa rete): poi tutti i comandi di
+  debug passano dal Wi-Fi finché non fai `debug.ps1 chiudi` (tunnel attraverso `usbmux_wifi.py`, porta 27102).
 - Se l'accesso ad Apple non va (dal 20/11/2026 Apple risponde 503 ai programmi non ufficiali), `installa.ps1` firma da solo
   con certificato e profili dell'ultima installazione: si aggiorna l'app ma la firma non si rinnova (scadenza a fine comando).
 - Ricompila solo quello che è cambiato (l'app Watch solo se cambia il suo codice) e riprova da solo l'errore «Coordinator» dell'orologio.

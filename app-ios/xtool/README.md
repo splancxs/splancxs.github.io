@@ -55,6 +55,12 @@ dell'iPhone → Generali → Abilita screenshot, poi tasto laterale + corona ins
 
 ## Debug sul telefono, dal PC
 
+**Anche senza cavo**: `debug.ps1 prepara wifi` (iPhone sbloccato con lo schermo acceso, stessa rete Wi-Fi). Avvia
+`usbmux_wifi.py` sulla porta 27102 (con il heartbeat) e il tunnel di pymobiledevice3 attraverso di lui
+(`remote tunneld --usbmux --usbmux-address 127.0.0.1:27102`: con la sola ricerca Bonjour di tunneld il tunnel in Wi-Fi
+non parte). Da lì `stato`, `giro`, `foto`, `isola`, `crash` passano dal Wi-Fi finché non fai `debug.ps1 chiudi`.
+Provato il 29/11/2026 (stato in 7 s, prova dell'isola completa).
+
 Con l'iPhone collegato col cavo (Modalità sviluppatore attiva) si vede l'app vera senza Mac:
 
 ```powershell
