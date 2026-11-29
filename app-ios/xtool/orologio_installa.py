@@ -62,8 +62,9 @@ def entries(app: Path):
 
 
 async def main():
-    # l'orologio si raggiunge solo con l'iPhone collegato via USB (via Wi-Fi companion_proxy chiude la connessione)
-    iphone = await create_using_usbmux(usbmux_address=ADDR, connection_type="USB")
+    # di base col cavo; con «installa.sh wifi» (CONNESSIONE_IPHONE=Network) passa da usbmux_wifi.py, che tiene vivo il
+    # heartbeat (a ottobre, senza heartbeat, in Wi-Fi companion_proxy chiudeva la connessione)
+    iphone = await create_using_usbmux(usbmux_address=ADDR, connection_type=os.environ.get("CONNESSIONE_IPHONE") or "USB")
     comp = CompanionProxyService(iphone)
     keep = []
 

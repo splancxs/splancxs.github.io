@@ -34,7 +34,16 @@ xtool e i profili dell'ultima installazione (`firmato/`), finché non scadono (m
 variabile `XTOOL_OFFLINE`). Così gli aggiornamenti si installano lo stesso, ma la firma **non si rinnova**: prima della
 scadenza scritta a fine comando serve di nuovo `xtool auth login` (da WSL) e un `installa.ps1` normale.
 
-**Serve il cavo.** In Wi-Fi l'installazione dell'iPhone si blocca e il servizio che porta all'orologio (`companion_proxy`)
+**Senza cavo (Wi-Fi): `installa.ps1 wifi`** (anche `rinnova wifi`, `iphone wifi`). Il servizio Apple di Windows non vede
+i dispositivi in Wi-Fi, quindi `usbmux_wifi.py` (stesso sistema del progetto Schermo per l'iPad) fa da «servizio Apple»
+dentro WSL: trova l'iPhone con Bonjour (`_apple-mobdev2._tcp`, pymobiledevice3), usa il record di abbinamento copiato da
+`C:\ProgramData\Apple\Lockdown` in `/root/.pymobiledevice3` e xtool installa con `--network`. Tre cose non ovvie:
+`NetworkAddress` in formato sockaddr di **Linux** (famiglia su 2 byte), la chiave `EscapedFullServiceName`, e il
+**heartbeat** (`com.apple.mobile.heartbeat`, Marco/Polo) tenuto vivo: senza, il telefono chiude AFC e xtool dice solo
+«Error: unknown». Col heartbeat funziona anche l'orologio via `companion_proxy` (provato il 29/11/2026: iPhone + orologio
+in 35 s). Serve che l'iPhone sia stato collegato col cavo a questo PC almeno una volta (record di abbinamento).
+
+**Col cavo** (`installa.ps1` senza `wifi`): in Wi-Fi l'installazione dell'iPhone si blocca e il servizio che porta all'orologio (`companion_proxy`)
 chiude la connessione: lo script si ferma subito se vede l'iPhone solo in Wi-Fi.
 
 **Rete di WSL «mirrored».** Con `C:\Users\<utente>\.wslconfig` contenente `[wsl2]` e `networkingMode=mirrored`, Linux

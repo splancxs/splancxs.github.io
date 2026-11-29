@@ -30,6 +30,8 @@ https://splancxs.github.io) resta come visualizzatore da PC o tablet.
   - `installa.ps1 compila`: controlla che compili, senza telefono.
   - `installa.ps1 orologio`: rifà solo l'installazione sull'orologio.
   - `installa.ps1 iphone`: solo l'iPhone, per le prove (l'orologio torna collegato al prossimo `installa.ps1`).
+  - `installa.ps1 wifi` (o `rinnova wifi`): tutto **senza cavo**, iPhone sbloccato sulla stessa rete (`usbmux_wifi.py` con
+    heartbeat; funziona anche l'orologio). Serve un primo collegamento col cavo a quel PC (record di abbinamento).
 - **Debug dal PC sul telefono vero**: `app-ios\xtool\windows\debug.ps1 prepara | apri <schermata> | foto <file> | registro`
   (vedi `app-ios/xtool/README.md`). Così si controllano le modifiche da soli, senza chiedere screenshot all'utente.
   `debug.ps1 prova "<azioni>" <schermata> [scorri]` lavora su una COPIA dei dati (scritta rossa «MODALITÀ PROVA», niente

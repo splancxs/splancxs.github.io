@@ -4,6 +4,7 @@
 #
 #   installa.sh            compila quello che è cambiato e installa iPhone + orologio
 #   installa.sh rinnova    come sopra, ma rinnova sempre la firma da Apple (quello che fa /ricarica)
+#   installa.sh wifi       come il primo, ma senza cavo (iPhone sbloccato sulla stessa rete Wi-Fi); anche «rinnova wifi»
 #   installa.sh iphone     solo l'iPhone, per le prove veloci (con debug.sh): l'orologio resta scollegato fino al prossimo «tutto»
 #   installa.sh orologio   rifà solo l'installazione sull'orologio, con l'app già pronta dall'ultima volta
 #   installa.sh compila    compila senza installare (senza telefono): per controllare che il codice compili
@@ -17,9 +18,13 @@ REPO="$(cd "$QUI/../.." && pwd)"
 . "$QUI/config.sh"
 . "$HOME/.local/share/swiftly/env.sh"
 COSA="${1:-tutto}"
+# «wifi» = senza cavo (iPhone sbloccato sulla stessa rete Wi-Fi del PC); si può anche aggiungere: «rinnova wifi», «iphone wifi»
+WIFI=""
+[ "$COSA" = wifi ] && { COSA=tutto; WIFI=1; }
+[ "${2:-}" = wifi ] && WIFI=1
 # «rinnova» = tutto, ma la firma passa sempre da Apple (senza, i profili che valgono ancora più di 6 giorni si riusano)
 [ "$COSA" = rinnova ] && { COSA=tutto; RINNOVA=1; }
-case "$COSA" in tutto|iphone|orologio|compila) ;; *) echo "Uso: installa.sh [rinnova|iphone|orologio|compila]"; exit 1 ;; esac
+case "$COSA" in tutto|iphone|orologio|compila) ;; *) echo "Uso: installa.sh [rinnova|iphone|orologio|compila|wifi] [wifi]"; exit 1 ;; esac
 export PHONE_ID=io.github.splancxs.recomp.prova   # identificativo dell'app (xtool con l'Apple ID gratuito aggiunge «XTL-…»)
 
 P="$LAVORO/RecompNuova"          # il progetto copiato dentro Linux: lì si compila molto più in fretta che da /mnt/c
@@ -38,19 +43,56 @@ if [ "$COSA" != compila ]; then
     echo "Ho fermato il tunnel del debug: dopo l'installazione rilancia «debug.ps1 prepara»."
     sleep 2
   fi
-  if [ "$(wslinfo --networking-mode 2>/dev/null || true)" = mirrored ]; then
-    export USBMUXD_SOCKET_ADDRESS="127.0.0.1:27015"
+  CONNESSIONE=(--usb)
+  if [ -n "$WIFI" ]; then
+    # Senza cavo: il servizio Apple di Windows non vede l'iPhone in Wi-Fi. Lo trovo con Bonjour (pymobiledevice3) e
+    # faccio io da «servizio Apple» con usbmux_wifi.py, che tiene vivo anche il heartbeat (senza, il telefono chiude
+    # l'installazione e xtool dice solo «Error: unknown"). Serve il record di abbinamento del cavo (C:\ProgramData\Apple\Lockdown).
+    LOCK=/mnt/c/ProgramData/Apple/Lockdown
+    REC="$HOME/.pymobiledevice3"
+    mkdir -p "$REC" && chmod 700 "$REC"
+    for f in "$LOCK"/*-*.plist; do [ -e "$f" ] && cp -u "$f" "$REC/" && chmod 600 "$REC/$(basename "$f")"; done
+    echo "[${SECONDS}s] Cerco l'iPhone in Wi-Fi…"
+    TROVATO="$(timeout 40 "$PMD" - <<'PY' 2>/dev/null || true
+import asyncio
+from pymobiledevice3.lockdown import get_mobdev2_lockdowns
+async def main():
+    async for ip, l in get_mobdev2_lockdowns():
+        if l.all_values.get("DeviceClass") == "iPhone":
+            print(l.udid, ip); return
+asyncio.run(main())
+PY
+)"
+    if [ -z "$TROVATO" ]; then
+      echo "Non trovo l'iPhone in Wi-Fi: dev'essere acceso, sbloccato e sulla stessa rete del PC."
+      echo "(Deve essere stato collegato col cavo a questo PC almeno una volta, per il record di abbinamento.)"
+      exit 1
+    fi
+    read -r IPHONE_UDID IPHONE_IP <<<"$TROVATO"
+    echo "[${SECONDS}s] iPhone trovato in Wi-Fi: $IPHONE_IP"
+    PORTA_WIFI=27101
+    python3 "$QUI/usbmux_wifi.py" "$IPHONE_IP" "$IPHONE_UDID" $PORTA_WIFI "$REC/$IPHONE_UDID.plist" \
+      "$LOCK/SystemConfiguration.plist" >"$LAVORO/usbmux_wifi.log" 2>&1 &
+    PROXY_WIFI=$!
+    trap 'kill $PROXY_WIFI 2>/dev/null || true' EXIT
+    sleep 3                                       # il tempo di avviare il heartbeat
+    export USBMUXD_SOCKET_ADDRESS="127.0.0.1:$PORTA_WIFI"
+    CONNESSIONE=(--network --udid "$IPHONE_UDID")
   else
-    export USBMUXD_SOCKET_ADDRESS="$(ip route list default | awk '{print $3}'):27015"
-  fi
-  if ! timeout 8 bash -c "exec 3<>/dev/tcp/${USBMUXD_SOCKET_ADDRESS%:*}/27015" 2>/dev/null; then
-    echo "Non raggiungo l'iPhone: apri l'app «Apple Devices» su Windows, collega e sblocca l'iPhone."
-    exit 1
-  fi
-  # serve il cavo: in Wi-Fi l'installazione dell'iPhone si blocca e l'orologio non si installa
-  if ! timeout 30 "$PMD" -m pymobiledevice3 usbmux list 2>/dev/null | grep -q '"ConnectionType": "USB"'; then
-    echo "L'iPhone non è collegato col cavo (lo vedo solo in Wi-Fi): collegalo col cavo, sbloccalo e rilancia."
-    exit 1
+    if [ "$(wslinfo --networking-mode 2>/dev/null || true)" = mirrored ]; then
+      export USBMUXD_SOCKET_ADDRESS="127.0.0.1:27015"
+    else
+      export USBMUXD_SOCKET_ADDRESS="$(ip route list default | awk '{print $3}'):27015"
+    fi
+    if ! timeout 8 bash -c "exec 3<>/dev/tcp/${USBMUXD_SOCKET_ADDRESS%:*}/27015" 2>/dev/null; then
+      echo "Non raggiungo l'iPhone: apri l'app «Apple Devices» su Windows, collega e sblocca l'iPhone."
+      exit 1
+    fi
+    # col servizio Apple di Windows serve il cavo (lui il Wi-Fi non lo gestisce): senza, usa «installa.ps1 wifi»
+    if ! timeout 30 "$PMD" -m pymobiledevice3 usbmux list 2>/dev/null | grep -q '"ConnectionType": "USB"'; then
+      echo "L'iPhone non è collegato col cavo: collegalo e sbloccalo, oppure usa «installa.ps1 wifi» (senza cavo)."
+      exit 1
+    fi
   fi
   # prima di toccare l'app, i backup automatici dell'iPhone passano sul PC (se in config.sh c'è BACKUP_DIR)
   # (per le prove veloci, «iphone», si salta se l'ultima copia ha meno di 6 ore)
@@ -127,7 +169,7 @@ if [ "$COSA" != orologio ]; then
   rm -rf "$FIRMATO" "$LAVORO/bundle.txt"   # bundle.txt: l'identificativo salvato da debug.sh, si rilegge
   # ogni passaggio di xtool con i secondi (senza le righe di avanzamento intermedie): si vede dove si perde tempo
   installa_app() {
-    XTOOL_OFFLINE="$1" XTOOL_KEEP_SIGNED="$FIRMATO" "$XTOOL_PATCHATO" install --usb "$APP" </dev/null 2>&1 \
+    XTOOL_OFFLINE="$1" XTOOL_KEEP_SIGNED="$FIRMATO" "$XTOOL_PATCHATO" install "${CONNESSIONE[@]}" "$APP" </dev/null 2>&1 \
       | while IFS= read -r riga; do
           case "$riga" in *%) case "$riga" in *" 0%"|*100%) ;; *) continue ;; esac ;; esac
           [ -n "$riga" ] && printf '[%ss] %s\n' "$SECONDS" "$riga"
@@ -157,7 +199,7 @@ W="$FIRMATO/RecompNuova.app/Watch/RecompWatch.app"
 REG="$LAVORO/orologio.log"
 for prova in $(seq 1 12); do
   set +e
-  WATCH_UDID="$WATCH_UDID" "$PMD" "$QUI/orologio_installa.py" "$W" >"$REG" 2>&1
+  WATCH_UDID="$WATCH_UDID" CONNESSIONE_IPHONE="${WIFI:+Network}" "$PMD" "$QUI/orologio_installa.py" "$W" >"$REG" 2>&1
   ESITO=$?
   set -e
   if [ "$ESITO" -eq 0 ]; then cat "$REG"; break; fi
