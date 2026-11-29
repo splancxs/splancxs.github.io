@@ -117,8 +117,9 @@ async def main():
         sys.exit(2)
 
 
-try:
-    asyncio.run(main())
-except Exception as e:  # noqa: BLE001
-    log("ERRORE:", repr(e))
-    sys.exit(1)
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except Exception as e:  # noqa: BLE001
+        log("ERRORE:", repr(e))
+        sys.exit(1)
