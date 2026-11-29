@@ -7,7 +7,7 @@ https://splancxs.github.io) resta come visualizzatore da PC o tablet.
 ## Come lavorare
 - L'utente è italiano: rispondi in italiano, in modo semplice e diretto. Commenti nel codice in italiano.
 - Prima di modifiche grandi (nuove funzioni, dieta, grafica di intere pagine) proponi un piano o delle opzioni e aspetta l'ok.
-- Si lavora da due computer (PC Windows e Mac): prima di iniziare `git pull`, e un computer alla volta.
+- Si lavora solo dal PC Windows: niente Mac (l'utente non lo ha più), non proporlo come strada.
 - Mai chiavi API, password o dati personali nel repository: è pubblico.
 
 ## File
