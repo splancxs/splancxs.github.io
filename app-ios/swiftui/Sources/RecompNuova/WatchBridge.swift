@@ -106,6 +106,13 @@ final class WatchBridge: NSObject, WCSessionDelegate {
     }
 
     // le schede con kg e ripetizioni suggeriti per ogni serie (gli stessi dell'app) e il recupero vero
+    // l'ultima volta di un esercizio, serie per serie (solo serie di lavoro con ripetizioni): sull'orologio «ULT. 90 lb × 12»
+    private func ultimaVolta(_ ex: String, serie: Int) -> [PlanSet?]? {
+        let fatte = (store.serieAltraVolta(ex)?.sets ?? []).filter { $0.isWork && $0.r != nil }
+        guard !fatte.isEmpty else { return nil }
+        return (0..<serie).map { j in j < fatte.count ? PlanSet(kg: fatte[j].kg, r: fatte[j].r ?? 0) : nil }
+    }
+
     private func piani() -> [WatchPlan] {
         store.routines.map { r in
             let recs = r.items.map { ItemRec(ex: $0.ex, lo: $0.lo, hi: $0.hi, rest: $0.rest, sup: $0.sup, kg: $0.kg, sets: Array(repeating: SetRec(), count: $0.s)) }
@@ -114,7 +121,8 @@ final class WatchBridge: NSObject, WCSessionDelegate {
                 let e = store.esercizio(it.ex)
                 return PlanItem(ex: it.ex, n: store.nomeBreve(it.ex), unit: e.unit == "sec" ? "sec" : "reps", inc: e.inc, lo: it.lo, hi: it.hi,
                                 rest: store.recuperoDi(prov, i), sup: store.superserieAttiva(r.id, it.sup) ? it.sup : nil,
-                                sets: it.sets.indices.map { j in let ph = store.suggerito(it, j); return PlanSet(kg: ph.kg, r: ph.r) })
+                                sets: it.sets.indices.map { j in let ph = store.suggerito(it, j); return PlanSet(kg: ph.kg, r: ph.r) },
+                                l: ultimaVolta(it.ex, serie: it.sets.count))
             })
         }
     }

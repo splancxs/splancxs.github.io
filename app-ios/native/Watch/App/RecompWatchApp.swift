@@ -98,6 +98,11 @@ struct CardButton: ButtonStyle {
 }
 
 extension View {
+    // doppio tocco con pollice e indice (watchOS 11+): fa l'azione principale della schermata senza toccarla
+    @ViewBuilder func doppioTocco(_ attivo: Bool = true) -> some View {
+        if #available(watchOS 11.0, *) { self.handGestureShortcut(.primaryAction, isEnabled: attivo) } else { self }
+    }
+
     // pulsante principale (MANGIATO, INIZIA, SALVA): vetro argento da watchOS 26, prima argento pieno
     @ViewBuilder func pulsantePrincipale() -> some View {
         if #available(watchOS 26.0, *) {
@@ -212,6 +217,7 @@ struct SetEditor: View {
     var setCount = 0
     var onMove: (Int) -> Void = { _ in }
     var onTimer: ((Int) -> Void)? = nil   // serie a tempo: ▶ fa partire il timer con i secondi scelti
+    var ultima: String? = nil              // l'ultima volta in questa serie, per esempio «90 lb × 12»
     let onDone: (Double?, Int) -> Void
 
     // Rotelle di sistema (Picker .wheel): la corona le muove di uno scatto alla volta, con la vibrazione, e il valore scelto
@@ -246,6 +252,9 @@ struct SetEditor: View {
                     if editing {
                         Label("FATTA", systemImage: "checkmark").font(.sport(12, .bold)).foregroundStyle(Palette.ink)
                             .padding(.horizontal, 6).padding(.vertical, 1).background(Palette.fatto, in: Capsule())
+                    } else if let ultima {
+                        Spacer(minLength: 2)
+                        Text("ULT. \(ultima)").font(.sport(13, .bold)).foregroundStyle(.secondary)
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -288,6 +297,7 @@ struct SetEditor: View {
                 if sec && !editing, let onTimer {
                     Button { onTimer(repsValue) } label: { Image(systemName: "play.fill").font(.system(size: 17, weight: .heavy)) }
                         .buttonStyle(PillButton(filled: true, height: 32))
+                        .doppioTocco()
                         .accessibilityLabel("Avvia il timer")
                     Button { onDone(kgOut, repsValue) } label: { Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)) }
                         .buttonStyle(PillButton(filled: false, height: 32)).frame(width: 40)
@@ -299,6 +309,7 @@ struct SetEditor: View {
                         if editing { Text("SALVA").font(.sport(17)) } else { Image(systemName: "checkmark").font(.system(size: 18, weight: .heavy)) }
                     }
                         .buttonStyle(PillButton(filled: true, height: 32))
+                        .doppioTocco()
                         .accessibilityLabel("Serie fatta")
                 }
             }
@@ -352,10 +363,9 @@ struct RestView: View {
                             .accessibilityLabel("Serie precedente")
                     }
                     if let onLess { Button("−15″", action: onLess).buttonStyle(PillButton(filled: false)) }
-                    if let onSkip { Button("SALTA", action: onSkip).buttonStyle(PillButton(filled: true)) }
+                    if let onSkip { Button("SALTA", action: onSkip).buttonStyle(PillButton(filled: true)).doppioTocco() }
                 }
             }
-            HeartLine()
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
@@ -535,7 +545,8 @@ struct SessionView: View {
                             let it = s.items[c[0]], set = it.sets[c[1]]
                             SetEditor(key: "\(c[0])-\(c[1])-\(set.kg ?? -1)-\(set.r)-\(set.done)-\(store.isLb(it.ex))", name: it.n, kg: set.kg, reps: set.r, unit: it.unit, inc: it.inc, lb: store.isLb(it.ex),
                                       editing: set.done, canPrev: store.canMove(-1), canNext: store.canMove(1), setIndex: c[1], setCount: it.sets.count,
-                                      onMove: { store.moveSet($0) }, onTimer: it.unit == "sec" ? { store.avviaTempo($0) } : nil) { kg, reps in
+                                      onMove: { store.moveSet($0) }, onTimer: it.unit == "sec" ? { store.avviaTempo($0) } : nil,
+                                      ultima: store.ultima(rid: s.rid, ex: it.ex, serie: c[1], sec: it.unit == "sec")) { kg, reps in
                                 store.complete(kg: kg, reps: reps)
                             }
                         } else {

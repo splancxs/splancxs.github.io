@@ -104,6 +104,17 @@ final class WatchStore: NSObject, ObservableObject, WCSessionDelegate, WKExtende
     // esercizi con i pesi in libbre (la scelta resta anche negli allenamenti dopo)
     @Published var lbSet: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "lbEx") ?? [])
     func isLb(_ ex: String) -> Bool { lbSet.contains(ex) }
+
+    // l'ultima volta in questa serie, dalla scheda mandata dal telefono: «90 lb × 12», «60 kg × 10», «12 rip.», «45″»
+    func ultima(rid: String, ex: String, serie j: Int, sec: Bool) -> String? {
+        let piani = snap?.plans ?? []
+        let item = (piani.first { $0.rid == rid }?.items ?? []).first { $0.ex == ex }
+            ?? piani.lazy.flatMap(\.items).first { $0.ex == ex }
+        guard let l = item?.l, l.indices.contains(j), let p = l[j], p.r > 0 else { return nil }
+        if sec { return "\(p.r)″" }
+        guard let kg = p.kg, kg > 0 else { return "\(p.r) rip." }
+        return isLb(ex) ? "\(fmtKg(lbFrom(kg: kg))) lb × \(p.r)" : "\(fmtKg(kg)) kg × \(p.r)"
+    }
     private var lbLocalAt = Date.distantPast   // ultima scelta fatta qui: per qualche secondo lo stato del telefono non la scavalca
     func toggleLb(_ ex: String) {
         if lbSet.contains(ex) { lbSet.remove(ex) } else { lbSet.insert(ex) }

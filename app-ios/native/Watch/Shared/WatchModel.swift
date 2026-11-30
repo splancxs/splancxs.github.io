@@ -82,6 +82,7 @@ struct PlanItem: Codable, Hashable {
     var rest: Int      // secondi di recupero (0 = superserie: si passa subito all'esercizio abbinato)
     var sup: String?
     var sets: [PlanSet]
+    var l: [PlanSet?]? = nil   // l'ultima volta, serie per serie (kg e ripetizioni davvero fatti); nil = esercizio mai fatto
 }
 
 struct WatchPlan: Codable, Identifiable, Hashable {
