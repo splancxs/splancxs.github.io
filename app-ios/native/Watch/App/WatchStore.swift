@@ -33,7 +33,6 @@ struct WorkoutSession: Codable {
     var cur: [Int]?        // [esercizio, serie] da fare adesso
     var restEnd: Date?
     var restNext: String?
-    var restStart: Date?   // inizio del recupero: l'anello della schermata del recupero si svuota da qui alla fine
     var rt: Date?          // ultima modifica del recupero (per confrontarla con quella dell'iPhone)
     var sent: Int?         // eventi «serie fatta» mandati al telefono: finché non li conferma (act.q) il suo stato non vale qui
     var adopted: Bool?     // partito dal telefono: se il telefono lo annulla, qui si annulla subito (senza aspettare i 20 secondi)
@@ -238,7 +237,6 @@ final class WatchStore: NSObject, ObservableObject, WCSessionDelegate, WKExtende
         if let rv = act.rv, rv > (s.rt?.timeIntervalSince1970 ?? 0) * 1000 {
             let end = (act.re ?? 0) > Date().timeIntervalSince1970 * 1000 ? Date(timeIntervalSince1970: (act.re ?? 0) / 1000) : nil
             if end != s.restEnd {
-                if end != nil && s.restEnd == nil { s.restStart = Date(timeIntervalSince1970: rv / 1000) }
                 s.restEnd = end
                 s.restNext = end == nil ? nil : (act.rn?.isEmpty == false ? act.rn : s.restNext)
                 changed = true
@@ -265,7 +263,6 @@ final class WatchStore: NSObject, ObservableObject, WCSessionDelegate, WKExtende
         if let re = act.re, re > Date().timeIntervalSince1970 * 1000 {
             s.restEnd = Date(timeIntervalSince1970: re / 1000)
             s.restNext = act.rn
-            s.restStart = act.rv.map { Date(timeIntervalSince1970: $0 / 1000) }
         }
         if let rv = act.rv { s.rt = Date(timeIntervalSince1970: rv / 1000) }
         session = s
@@ -438,7 +435,6 @@ final class WatchStore: NSObject, ObservableObject, WCSessionDelegate, WKExtende
         let rest = s.items[c[0]].rest
         if let n = next, rest > 0 {
             s.restEnd = Date().addingTimeInterval(TimeInterval(rest))
-            s.restStart = Date()
             s.restNext = s.label(n, lb: lbSet)
         } else {
             s.restEnd = nil

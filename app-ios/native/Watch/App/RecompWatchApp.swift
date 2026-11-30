@@ -325,63 +325,39 @@ struct SetEditor: View {
     }
 }
 
-// Recupero, impostato come la schermata della serie: nome dell'esercizio e «RECUPERO» in alto, il tempo dentro un anello
-// argento che si svuota (come nell'isola dell'iPhone) con accanto la serie dopo, sotto i pulsanti della stessa forma
+// conto alla rovescia del recupero, con la serie dopo
 struct RestView: View {
     let end: Date
-    var start: Date? = nil
     let next: String?
     var onLess: (() -> Void)?   // −15″: accorcia il recupero
     var onSkip: (() -> Void)?
     var onBack: (() -> Void)?   // ‹: torno a una serie già fatta per correggerla (durante il recupero)
-
-    // «Leg Press (Vision) · serie 2 · 270 lb × 9» → nome, «SERIE 2», «270 lb × 9»
-    private var parti: (nome: String, serie: String, carico: String) {
-        let p = (next ?? "").components(separatedBy: " · ")
-        return (p.first ?? "", p.count > 1 ? p[1].uppercased() : "", p.count > 2 ? p[2...].joined(separator: " · ") : "")
-    }
-
     var body: some View {
-        let inizio = min(start ?? end.addingTimeInterval(-90), end)
-        VStack(alignment: .leading, spacing: 3) {
-            Text(parti.nome.isEmpty ? "RECUPERO" : shortName(parti.nome).uppercased()).font(.sport(19)).lineLimit(1).minimumScaleFactor(0.5)
-            Text("RECUPERO").font(.sport(14, .bold)).foregroundStyle(Palette.accento)
-            HStack(spacing: 8) {
-                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-                    let totale = max(1, end.timeIntervalSince(inizio))
-                    let resto = max(0, end.timeIntervalSince(ctx.date))
-                    ZStack {
-                        Anello(valore: resto, totale: totale, spessore: 6, colore: Palette.accento)
-                        Text(timerInterval: ctx.date...max(ctx.date, end), countsDown: true)
-                            .font(.sport(24)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 9)
-                    }
-                }
-                .frame(width: 68, height: 68)
-                if !parti.serie.isEmpty || !parti.carico.isEmpty {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("PROSSIMA").font(.sport(11, .bold)).foregroundStyle(.secondary)
-                        Text(parti.serie).font(.sport(16)).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(parti.carico).font(.sport(18)).lineLimit(2).minimumScaleFactor(0.6)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        // lo schermo del SE 40 mm è basso: timer, serie dopo, due pulsanti e battito devono stare tutti senza scorrere
+        VStack(spacing: 5) {
+            Text(timerInterval: Date()...end, countsDown: true)
+                .font(.sport(42)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            if let next {
+                Text(next).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
+                    .minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             if onLess != nil || onSkip != nil {
-                HStack(spacing: 5) {
+                HStack(spacing: 6) {
                     if let onBack {
                         Button(action: onBack) { Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold)) }
-                            .buttonStyle(PillButton(filled: false, height: 32)).frame(width: 40)
+                            .buttonStyle(PillButton(filled: false)).frame(width: 40)
                             .accessibilityLabel("Serie precedente")
                     }
-                    if let onLess { Button("−15″", action: onLess).buttonStyle(PillButton(filled: false, height: 32)) }
-                    if let onSkip { Button("SALTA", action: onSkip).buttonStyle(PillButton(filled: true, height: 32)) }
+                    if let onLess { Button("−15″", action: onLess).buttonStyle(PillButton(filled: false)) }
+                    if let onSkip { Button("SALTA", action: onSkip).buttonStyle(PillButton(filled: true)) }
                 }
             }
+            HeartLine()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
     }
 }
@@ -553,7 +529,7 @@ struct SessionView: View {
                                 TimerTempoView(t: t, nome: s.items[t.dove[0]].n, ora: ctx.date, onFerma: { store.fermaTempo() }, onAnnulla: { store.annullaTempo() })
                             }
                         } else if let end = s.restEnd, end > Date(), s.browsing != true {
-                            RestView(end: end, start: s.restStart, next: s.restNext, onLess: { store.addRest(-15) }, onSkip: { store.skipRest() },
+                            RestView(end: end, next: s.restNext, onLess: { store.addRest(-15) }, onSkip: { store.skipRest() },
                                      onBack: store.canMove(-1) ? { store.moveSet(-1) } : nil)
                         } else if let c = s.current {
                             let it = s.items[c[0]], set = it.sets[c[1]]
