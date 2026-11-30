@@ -659,79 +659,79 @@ struct ExerciseList: View {
 
 // MARK: oggi
 
-// Tre pagine che si scorrono in verticale con la corona, come le app di Apple:
-// 1. OGGI: anello delle kcal mangiate e anellini di proteine, carboidrati e grassi (come il cruscotto dell'iPhone)
-// 2. ADESSO: la prossima cosa da fare in una scheda argento (pasto con MANGIATO, oppure l'allenamento con INIZIA)
-// 3. GIORNATA: creatina, pasti e allenamento di oggi
+// Una pagina sola che scorre con la corona: in cima la prossima cosa da fare in argento («Adesso», come sull'iPhone),
+// sotto le kcal di oggi con la barra di proteine, carboidrati e grassi, poi creatina, pasti e allenamento.
 struct TodayHome: View {
     @EnvironmentObject var store: WatchStore
     let s: WatchSnapshot
 
     var body: some View {
-        // si legge lo stato aggiornato: dopo «Mangiato» o la creatina le pagine cambiano da sole
+        // si legge lo stato aggiornato: dopo «Mangiato» o la creatina la pagina cambia da sola
         let s = store.snap ?? self.s
-        TabView {
-            OggiPagina(s: s).pageBackground(Palette.accento, 0.18)
-            AdessoPagina(s: s).pageBackground(Palette.accento, 0.24)
-            GiornataPagina(s: s).pageBackground(Palette.accento, 0.12)
+        ScrollView {
+            VStack(spacing: 8) {
+                AdessoPagina(s: s)
+                KcalRiga(s: s)
+                GiornataPagina(s: s)
+            }
+            .padding(.horizontal, 4)   // niente scritte sul bordo curvo dello schermo
         }
-        .tabViewStyle(.verticalPage)
+        .pageBackground(Palette.accento, 0.18)
     }
 }
 
-// pagina 1: kcal mangiate su quelle di oggi (come sull'iPhone) e i tre macro
-struct OggiPagina: View {
+// kcal mangiate su quelle di oggi e una barra sola: la parte piena è quanto hai mangiato, divisa nei colori di
+// proteine, carboidrati e grassi (come la barra dei macro dell'iPhone); sotto i grammi di ognuno
+struct KcalRiga: View {
     let s: WatchSnapshot
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                ZStack {
-                    Anello(valore: Double(s.kcal), totale: Double(s.kcalTarget), spessore: 8)
-                    VStack(spacing: -3) {
-                        Text("\(s.kcal)").font(.sport(26)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                        Text("di \(s.kcalTarget)").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                (Text("\(s.kcal)").font(.sport(24)).monospacedDigit()
+                    + Text(" / \(s.kcalTarget) kcal").font(.sport(13, .bold)).foregroundColor(.secondary))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                Text("−\(s.left)").font(.sport(15)).monospacedDigit().foregroundStyle(.secondary)
+                    .lineLimit(1).fixedSize()
+            }
+            GeometryReader { g in
+                let target = Double(max(1, s.kcalTarget))
+                let kP = Double(s.p * 4), kC = Double(s.c * 4), kF = Double(s.f * 9)
+                let pieno = min(1, (kP + kC + kF) / target)
+                let somma = max(1, kP + kC + kF)
+                let larga = g.size.width * pieno
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.14))
+                    HStack(spacing: 2) {
+                        Capsule().fill(Palette.p).frame(width: max(0, larga * kP / somma - 1))
+                        Capsule().fill(Palette.c).frame(width: max(0, larga * kC / somma - 1))
+                        Capsule().fill(Palette.f).frame(width: max(0, larga * kF / somma - 1))
                     }
-                    .padding(.horizontal, 10)
-                }
-                .frame(width: 72, height: 72)
-                VStack(alignment: .leading, spacing: 6) {
-                    MacroRow(letter: "P", value: s.p, target: s.pTarget, color: Palette.p)
-                    MacroRow(letter: "C", value: s.c, target: s.cTarget, color: Palette.c)
-                    MacroRow(letter: "G", value: s.f, target: s.fTarget, color: Palette.f)
                 }
             }
-            (Text("\(s.left) kcal").font(.system(size: 14, weight: .heavy))
-                + Text(" ancora da mangiare").font(.system(size: 12)).foregroundColor(.secondary))
-                .lineLimit(1).minimumScaleFactor(0.7)
+            .frame(height: 7)
+            HStack(spacing: 4) {
+                macro("P", s.p, s.pTarget, Palette.p)
+                macro("C", s.c, s.cTarget, Palette.c)
+                macro("G", s.f, s.fTarget, Palette.f)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .padding(.horizontal, 6)   // niente scritte sul bordo curvo dello schermo
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.scheda, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
     }
-}
 
-// un macro: anellino colorato, lettera e grammi fatti su quelli di oggi (come le righe del cruscotto dell'iPhone)
-struct MacroRow: View {
-    let letter: String
-    let value: Int
-    let target: Int
-    let color: Color
-    var body: some View {
-        HStack(spacing: 5) {
-            ZStack {
-                Anello(valore: Double(value), totale: Double(target), spessore: 3.5, colore: color)
-                Text(letter).font(.sport(10, .bold)).foregroundStyle(color)
-            }
-            .frame(width: 20, height: 20)
-            (Text("\(value)").font(.sport(17)).monospacedDigit() + Text("/\(target)").font(.sport(12, .bold)).foregroundColor(.secondary))
-                .lineLimit(1).minimumScaleFactor(0.5)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    private func macro(_ l: String, _ v: Int, _ t: Int, _ c: Color) -> some View {
+        (Text(l + " ").font(.sport(12, .bold)).foregroundColor(c) + Text("\(v)").font(.sport(15)).monospacedDigit()
+            + Text("/\(t)").font(.sport(11, .bold)).foregroundColor(.secondary))
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// pagina 2: la prossima cosa da fare, in argento, come «Adesso» sull'iPhone
+// la prossima cosa da fare, in argento, come «Adesso» sull'iPhone
 struct AdessoPagina: View {
     @EnvironmentObject var store: WatchStore
     let s: WatchSnapshot
@@ -753,7 +753,6 @@ struct AdessoPagina: View {
     }
 
     var body: some View {
-        ScrollView {
             Group {
                 if let (voce, titolo) = prossima {
                     switch voce {
@@ -772,8 +771,6 @@ struct AdessoPagina: View {
                     .background(Palette.scheda, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
             }
-            .padding(.horizontal, 4)
-        }
     }
 
     private func pasto(_ m: WatchMeal, _ titolo: String) -> some View {
@@ -817,12 +814,11 @@ struct AdessoPagina: View {
     }
 }
 
-// pagina 3: creatina, pasti di oggi e allenamento
+// creatina, pasti di oggi e allenamento
 struct GiornataPagina: View {
     @EnvironmentObject var store: WatchStore
     let s: WatchSnapshot
     var body: some View {
-        ScrollView {
             VStack(spacing: 6) {
                 Button { store.creatine() } label: {
                     HStack(spacing: 8) {
@@ -848,8 +844,6 @@ struct GiornataPagina: View {
                 .buttonStyle(CardButton())
                 allenamento
             }
-            .padding(.horizontal, 4)
-        }
     }
 
     // l'allenamento di oggi in argento come sull'iPhone; fatto o riposo in grigio
