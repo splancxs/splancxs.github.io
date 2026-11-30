@@ -53,26 +53,113 @@ extension View {
 
 // MARK: elementi comuni
 
-// pulsante pieno argento con testo scuro, come nell'app
+// pulsante pieno argento con testo scuro, come nell'app (sui watchOS vecchi; dal 26 c'è il vetro, vedi pulsantePrincipale)
 struct LimeButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.sport(19))
             .foregroundStyle(Palette.ink)
             .frame(maxWidth: .infinity, minHeight: 42)
-            .background(Palette.accento.opacity(configuration.isPressed ? 0.7 : 1), in: Capsule())
+            .background(Argento(raggio: 21).opacity(configuration.isPressed ? 0.7 : 1))
     }
 }
 
-// riquadro scuro toccabile (schede, creatina)
-struct CardButton: ButtonStyle {
+// pulsante scuro con testo bianco, dentro le schede argento (come «Segna come mangiato» sull'iPhone)
+struct InkButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(configuration.isPressed ? 0.18 : 0.1), in: RoundedRectangle(cornerRadius: 14))
+            .font(.sport(18))
+            .foregroundStyle(.white)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(Palette.ink.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
     }
+}
+
+// riquadro toccabile (schede, creatina): vetro Liquid Glass da watchOS 26, prima grigio come le schede dell'iPhone
+struct CardButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let forma = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let base = configuration.label
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(forma)
+        return Group {
+            if #available(watchOS 26.0, *) {
+                base.glassEffect(.regular, in: forma)
+            } else {
+                base.background(Palette.scheda, in: forma)
+            }
+        }
+        .opacity(configuration.isPressed ? 0.7 : 1)
+        .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    }
+}
+
+extension View {
+    // pulsante principale (MANGIATO, INIZIA, SALVA): vetro argento da watchOS 26, prima argento pieno
+    @ViewBuilder func pulsantePrincipale() -> some View {
+        if #available(watchOS 26.0, *) {
+            self.font(.sport(19)).foregroundStyle(Palette.ink).buttonStyle(.glassProminent).tint(Palette.accento)
+        } else {
+            self.buttonStyle(LimeButton())
+        }
+    }
+}
+
+// argento metallico con riflessi in diagonale: lo stesso della scheda «Adesso» e dell'allenamento di oggi sull'iPhone
+struct Argento: View {
+    var raggio: CGFloat = 22
+    var body: some View {
+        RoundedRectangle(cornerRadius: raggio, style: .continuous)
+            .fill(LinearGradient(stops: [
+                .init(color: Color(red: 0.725, green: 0.733, blue: 0.729), location: 0.00),
+                .init(color: Color(red: 0.851, green: 0.859, blue: 0.855), location: 0.18),
+                .init(color: Color(red: 0.624, green: 0.631, blue: 0.627), location: 0.38),
+                .init(color: Color(red: 0.769, green: 0.776, blue: 0.773), location: 0.55),
+                .init(color: Color(red: 0.549, green: 0.557, blue: 0.553), location: 0.78),
+                .init(color: Color(red: 0.698, green: 0.706, blue: 0.702), location: 1.00),
+            ], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(
+                RoundedRectangle(cornerRadius: raggio, style: .continuous)
+                    .stroke(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            )
+    }
+}
+
+// scheda argento con testo scuro
+struct SchedaArgento<C: View>: View {
+    @ViewBuilder var contenuto: C
+    var body: some View {
+        contenuto
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 12).padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Argento())
+    }
+}
+
+// anello (calorie e macro), come sull'iPhone: traccia grigia e arco colorato
+struct Anello: View {
+    let valore: Double
+    let totale: Double
+    var spessore: CGFloat = 7
+    var colore: Color = .white
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.14), lineWidth: spessore)
+            Circle().trim(from: 0, to: totale > 0 ? min(1, valore / totale) : 0)
+                .stroke(colore, style: StrokeStyle(lineWidth: spessore, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+}
+
+// minuti da «20:00»
+func minutiDa(_ ora: String) -> Int {
+    let p = ora.split(separator: ":").compactMap { Int($0) }
+    return (p.first ?? 0) * 60 + (p.count > 1 ? p[1] : 0)
 }
 
 struct Tag: View {
@@ -187,7 +274,10 @@ struct SetEditor: View {
                 .labelsHidden()
                 .focused($campo, equals: .reps)
             }
-            .frame(height: 58)
+            .frame(height: 62)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0.04), .init(color: .black, location: 0.30),
+                                         .init(color: .black, location: 0.70), .init(color: .clear, location: 0.96)],
+                                 startPoint: .top, endPoint: .bottom))
             HStack(spacing: 5) {
                 Button { onMove(-1) } label: { Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold)) }
                     .buttonStyle(PillButton(filled: false, height: 32)).frame(width: 40).disabled(!canPrev).opacity(canPrev ? 1 : 0.35)
@@ -246,10 +336,10 @@ struct RestView: View {
         // lo schermo del SE 40 mm è basso: timer, serie dopo, due pulsanti e battito devono stare tutti senza scorrere
         VStack(spacing: 5) {
             Text(timerInterval: Date()...end, countsDown: true)
-                .font(.sport(48)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .font(.sport(42)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             if let next {
                 Text(next).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 8).padding(.vertical, 5)
                     .frame(maxWidth: .infinity)
                     .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
@@ -309,6 +399,7 @@ struct PillButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.sport(17))
+            .lineLimit(1).minimumScaleFactor(0.6)
             .foregroundStyle(filled ? Palette.ink : .white)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(filled ? Palette.accento.opacity(configuration.isPressed ? 0.7 : 1) : Color.white.opacity(configuration.isPressed ? 0.25 : 0.14), in: Capsule())
@@ -376,12 +467,16 @@ struct StartView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if let p = s.todayPlan {
-                    Tag(text: s.doneToday == true ? "Fatto oggi ✓" : "Oggi")
-                    Text(p.name.uppercased()).font(.sport(36)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text("\(p.items.count) esercizi · \(p.setCount) serie").font(.system(size: 13)).foregroundStyle(.secondary)
-                    Button { store.start(p) } label: { Label("INIZIA", systemImage: "play.fill") }
-                        .buttonStyle(LimeButton())
-                        .padding(.top, 2)
+                    SchedaArgento {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.doneToday == true ? "FATTO OGGI ✓" : "OGGI").font(.sport(13, .bold)).opacity(0.65)
+                            Text(p.name.uppercased()).font(.sport(32)).lineLimit(1).minimumScaleFactor(0.6)
+                            Text("\(p.items.count) esercizi · \(p.setCount) serie").font(.system(size: 12, weight: .medium)).opacity(0.75)
+                            Button { store.start(p) } label: { Label("INIZIA", systemImage: "play.fill") }
+                                .buttonStyle(InkButton())
+                                .padding(.top, 5)
+                        }
+                    }
                 } else {
                     Tag(text: "Oggi")
                     Text("RIPOSO").font(.sport(36))
@@ -389,7 +484,7 @@ struct StartView: View {
                 }
                 let others = plans.filter { $0.rid != s.todayPlan?.rid }
                 if !others.isEmpty {
-                    Tag(text: "Altre schede", color: .secondary).padding(.top, 8)
+                    Tag(text: "Altre schede", color: .secondary).padding(.top, 8).padding(.leading, 4)
                     ForEach(others) { p in
                         Button { store.start(p) } label: {
                             HStack {
@@ -398,7 +493,7 @@ struct StartView: View {
                                     Text(p.day.isEmpty ? "\(p.setCount) serie" : p.day).font(.system(size: 12)).foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 4)
-                                Image(systemName: "play.circle.fill").font(.system(size: 22)).foregroundStyle(Palette.accento)
+                                Image(systemName: "play.circle.fill").font(.system(size: 24)).foregroundStyle(Palette.accento)
                             }
                         }
                         .buttonStyle(CardButton())
@@ -526,8 +621,8 @@ struct SessionView: View {
                 Text("\(s.done) serie · \(fmtKg(s.volume)) kg di volume").font(.system(size: 14, weight: .semibold))
                 Text("\(max(1, Int(Date().timeIntervalSince(s.start) / 60))) minuti. Ora il cardio!").font(.system(size: 13)).foregroundStyle(.secondary)
                 HeartLine()
-                Button { store.finish() } label: { Label("SALVA", systemImage: "square.and.arrow.down") }
-                    .buttonStyle(LimeButton())
+                Button { store.finish() } label: { Label("SALVA", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
+                    .pulsantePrincipale()
                     .padding(.top, 4)
                 Button { store.reviewLast() } label: { Label("RIVEDI SERIE", systemImage: "chevron.left") }
                     .buttonStyle(CardButton())
@@ -564,112 +659,226 @@ struct ExerciseList: View {
 
 // MARK: oggi
 
-// Un solo schermo che dice tutto: kcal rimaste e macro in alto, poi il prossimo pasto con «Mangiato»,
-// l'allenamento di oggi, i pasti e la creatina. Pensato per il SE da 40 mm: niente righe sprecate.
+// Tre pagine che si scorrono in verticale con la corona, come le app di Apple:
+// 1. OGGI: anello delle kcal mangiate e anellini di proteine, carboidrati e grassi (come il cruscotto dell'iPhone)
+// 2. ADESSO: la prossima cosa da fare in una scheda argento (pasto con MANGIATO, oppure l'allenamento con INIZIA)
+// 3. GIORNATA: creatina, pasti e allenamento di oggi
 struct TodayHome: View {
     @EnvironmentObject var store: WatchStore
     let s: WatchSnapshot
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    ZStack {
-                        Circle().stroke(Color.white.opacity(0.12), lineWidth: 7)
-                        Circle().trim(from: 0, to: s.progress)
-                            .stroke(Palette.accento, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        VStack(spacing: -4) {
-                            Text("\(s.left)").font(.sport(22)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
-                            Text("KCAL").font(.sport(9, .bold)).foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(width: 64, height: 64)
-                    VStack(spacing: 5) {
-                        MacroRow(letter: "P", value: s.p, target: s.pTarget, color: Palette.p)
-                        MacroRow(letter: "C", value: s.c, target: s.cTarget, color: Palette.c)
-                        MacroRow(letter: "G", value: s.f, target: s.fTarget, color: Palette.f)
-                    }
-                }
-                nextMeal
-                Button { store.creatine() } label: {
-                    HStack {
-                        Image(systemName: s.crea ? "checkmark.circle.fill" : "pills.fill").foregroundStyle(s.crea ? Palette.fatto : .white)
-                        Text(s.crea ? "CREATINA PRESA" : "CREATINA 3–5 G").font(.sport(17))
-                        Spacer()
-                    }
-                }
-                .buttonStyle(CardButton())
-                NavigationLink { MealsPage(s: s) } label: {
-                    HStack {
-                        Image(systemName: "fork.knife").foregroundStyle(Palette.accento)
-                        Text("PASTI").font(.sport(17))
-                        Spacer(minLength: 4)
-                        Text("\(s.meals.filter(\.eaten).count)/\(s.meals.count)").font(.sport(17)).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-                .buttonStyle(CardButton())
-                workoutCard
-
-            }
-            .padding(.horizontal, 6)   // l'anello e i riquadri non devono toccare il bordo curvo dello schermo
+        // si legge lo stato aggiornato: dopo «Mangiato» o la creatina le pagine cambiano da sole
+        let s = store.snap ?? self.s
+        TabView {
+            OggiPagina(s: s).pageBackground(Palette.accento, 0.18)
+            AdessoPagina(s: s).pageBackground(Palette.accento, 0.24)
+            GiornataPagina(s: s).pageBackground(Palette.accento, 0.12)
         }
-        .pageBackground(Palette.accento, 0.18)   // niente titolo: lo schermo del SE da 40 mm è basso
-    }
-
-    @ViewBuilder private var nextMeal: some View {
-        if let m = s.nextMeal {
-            VStack(alignment: .leading, spacing: 3) {
-                Tag(text: "\(m.time) · \(m.label)")
-                Text(m.name).font(.system(size: 14, weight: .semibold)).lineLimit(3)
-                Text("\(m.k) kcal · P \(m.p) g").font(.system(size: 12)).foregroundStyle(.secondary)
-                Button { store.eat(m) } label: { Label("MANGIATO", systemImage: "checkmark") }
-                    .buttonStyle(LimeButton())
-                    .padding(.top, 2)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-        } else {
-            Text("PASTI DI OGGI TUTTI SEGNATI").font(.sport(16)).foregroundStyle(Palette.accento).multilineTextAlignment(.center)
-        }
-    }
-
-    private var workoutCard: some View {
-        NavigationLink { StartView(s: s) } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 0) {
-                    Tag(text: s.doneToday == true ? "Allenamento fatto" : "Allenamento")
-                    Text(s.todayPlan?.name.uppercased() ?? "RIPOSO").font(.sport(22)).lineLimit(1).minimumScaleFactor(0.6)
-                    if let p = s.todayPlan {
-                        Text("\(p.items.count) esercizi · \(p.setCount) serie").font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 4)
-                Image(systemName: s.doneToday == true ? "checkmark.circle.fill" : s.todayPlan == nil ? "chevron.right" : "play.circle.fill")
-                    .font(.system(size: 26)).foregroundStyle(Palette.accento)
-            }
-        }
-        .buttonStyle(CardButton())
+        .tabViewStyle(.verticalPage)
     }
 }
 
-// una riga di macro: lettera, quanto fatto su quanto, barra
+// pagina 1: kcal mangiate su quelle di oggi (come sull'iPhone) e i tre macro
+struct OggiPagina: View {
+    let s: WatchSnapshot
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Anello(valore: Double(s.kcal), totale: Double(s.kcalTarget), spessore: 8)
+                    VStack(spacing: -3) {
+                        Text("\(s.kcal)").font(.sport(26)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        Text("di \(s.kcalTarget)").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .padding(.horizontal, 10)
+                }
+                .frame(width: 72, height: 72)
+                VStack(alignment: .leading, spacing: 6) {
+                    MacroRow(letter: "P", value: s.p, target: s.pTarget, color: Palette.p)
+                    MacroRow(letter: "C", value: s.c, target: s.cTarget, color: Palette.c)
+                    MacroRow(letter: "G", value: s.f, target: s.fTarget, color: Palette.f)
+                }
+            }
+            (Text("\(s.left) kcal").font(.system(size: 14, weight: .heavy))
+                + Text(" ancora da mangiare").font(.system(size: 12)).foregroundColor(.secondary))
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .padding(.horizontal, 6)   // niente scritte sul bordo curvo dello schermo
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// un macro: anellino colorato, lettera e grammi fatti su quelli di oggi (come le righe del cruscotto dell'iPhone)
 struct MacroRow: View {
     let letter: String
     let value: Int
     let target: Int
     let color: Color
     var body: some View {
-        VStack(spacing: 1) {
-            HStack(spacing: 2) {
-                Text(letter).font(.sport(12, .bold)).foregroundStyle(color)
-                Spacer(minLength: 0)
-                Text("\(value)").font(.sport(13)).monospacedDigit() + Text("/\(target)").font(.system(size: 10)).foregroundColor(.secondary)
+        HStack(spacing: 5) {
+            ZStack {
+                Anello(valore: Double(value), totale: Double(target), spessore: 3.5, colore: color)
+                Text(letter).font(.sport(10, .bold)).foregroundStyle(color)
             }
-            ProgressView(value: target > 0 ? min(1, Double(value) / Double(target)) : 0)
-                .tint(color)
+            .frame(width: 20, height: 20)
+            (Text("\(value)").font(.sport(17)).monospacedDigit() + Text("/\(target)").font(.sport(12, .bold)).foregroundColor(.secondary))
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+// pagina 2: la prossima cosa da fare, in argento, come «Adesso» sull'iPhone
+struct AdessoPagina: View {
+    @EnvironmentObject var store: WatchStore
+    let s: WatchSnapshot
+
+    private enum Voce { case pasto(WatchMeal), palestra(WatchPlan) }
+
+    // come sull'iPhone: la prima cosa non fatta da un'ora fa in poi (palestra alle 16:30), se no la prima non fatta
+    private var prossima: (Voce, String)? {
+        let c = Calendar.current, adesso = Date()
+        let ora = c.component(.hour, from: adesso) * 60 + c.component(.minute, from: adesso)
+        var voci: [(Int, Voce)] = s.meals.filter { !$0.eaten }.map { (minutiDa($0.time), .pasto($0)) }
+        if let p = s.todayPlan, s.doneToday != true, store.session == nil { voci.append((minutiDa("16:30"), .palestra(p))) }
+        voci.sort { $0.0 < $1.0 }
+        guard let v = voci.first(where: { $0.0 >= ora - 60 }) ?? voci.first else { return nil }
+        let d = v.0 - ora
+        let passato: String = { if case .palestra = v.1 { return "da fare" }; return "da segnare" }()
+        let quando = d < -15 ? passato : d <= 0 ? "adesso" : d < 60 ? "tra \(d) min" : "tra \(d / 60) h \(String(format: "%02d", d % 60))"
+        return (v.1, quando == "adesso" ? "ADESSO" : "ADESSO · \(quando.uppercased())")
+    }
+
+    var body: some View {
+        ScrollView {
+            Group {
+                if let (voce, titolo) = prossima {
+                    switch voce {
+                    case .pasto(let m): pasto(m, titolo)
+                    case .palestra(let p): palestra(p, titolo)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 26)).foregroundStyle(Palette.fatto)
+                        Text("GIORNATA COMPLETATA").font(.sport(20)).fixedSize(horizontal: false, vertical: true)
+                        Text("Pasti segnati\(s.todayPlan != nil ? " e allenamento fatto" : ""). Domani si continua.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.scheda, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private func pasto(_ m: WatchMeal, _ titolo: String) -> some View {
+        SchedaArgento {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(titolo).font(.sport(13, .bold)).opacity(0.65).lineLimit(1).minimumScaleFactor(0.7)
+                Text("\(m.time) · \(m.label.uppercased())").font(.sport(22)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(m.name).font(.system(size: 13, weight: .semibold)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                Text("\(m.k) kcal · P \(m.p) g").font(.system(size: 12, weight: .medium)).opacity(0.75)
+                HStack(spacing: 4) {
+                    Button { store.eat(m) } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy))
+                            Text("MANGIATO").lineLimit(1).minimumScaleFactor(0.6)
+                        }
+                    }
+                    .buttonStyle(InkButton())
+                    NavigationLink { MealDetail(si: m.si) } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
+                            .frame(width: 32, height: 38).background(Palette.ink.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Dettagli del pasto")
+                }
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    private func palestra(_ p: WatchPlan, _ titolo: String) -> some View {
+        SchedaArgento {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(titolo).font(.sport(13, .bold)).opacity(0.65).lineLimit(1).minimumScaleFactor(0.7)
+                Text("16:30 · \(p.name.uppercased())").font(.sport(24)).lineLimit(1).minimumScaleFactor(0.6)
+                Text("\(p.items.count) esercizi · \(p.setCount) serie").font(.system(size: 12, weight: .medium)).opacity(0.75)
+                Button { store.start(p) } label: { Label("INIZIA", systemImage: "play.fill") }
+                    .buttonStyle(InkButton())
+                    .padding(.top, 4)
+            }
+        }
+    }
+}
+
+// pagina 3: creatina, pasti di oggi e allenamento
+struct GiornataPagina: View {
+    @EnvironmentObject var store: WatchStore
+    let s: WatchSnapshot
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                Button { store.creatine() } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: s.crea ? "checkmark.circle.fill" : "pills.fill")
+                            .font(.system(size: 17)).foregroundStyle(s.crea ? Palette.fatto : Palette.accento)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("CREATINA").font(.sport(17)).lineLimit(1)
+                            Text(s.crea ? "presa oggi" : "3–5 g").font(.system(size: 10)).foregroundStyle(.secondary)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+                .buttonStyle(CardButton())
+                NavigationLink { MealsPage(s: s) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "fork.knife").font(.system(size: 15)).foregroundStyle(Palette.accento)
+                        Text("PASTI").font(.sport(17))
+                        Spacer(minLength: 4)
+                        Text("\(s.meals.filter(\.eaten).count)/\(s.meals.count)").font(.sport(17)).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(CardButton())
+                allenamento
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    // l'allenamento di oggi in argento come sull'iPhone; fatto o riposo in grigio
+    @ViewBuilder private var allenamento: some View {
+        let fatto = s.doneToday == true
+        let argento = s.todayPlan != nil && !fatto
+        NavigationLink { StartView(s: s) } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(fatto ? "FATTO OGGI" : "ALLENAMENTO").font(.sport(12, .bold)).opacity(0.65)
+                    Text(s.todayPlan?.name.uppercased() ?? "RIPOSO").font(.sport(22)).lineLimit(1).minimumScaleFactor(0.6)
+                    if let p = s.todayPlan {
+                        Text("\(p.items.count) es. · \(p.setCount) serie").font(.system(size: 11)).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+                Spacer(minLength: 4)
+                Image(systemName: fatto ? "checkmark.circle.fill" : s.todayPlan == nil ? "chevron.right" : "play.circle.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(fatto ? Palette.fatto : (argento ? Palette.ink : Palette.accento))
+            }
+            .foregroundStyle(argento ? Palette.ink : .white)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if argento { Argento(raggio: 18) }
+                else { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.scheda) }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -729,11 +938,13 @@ struct MealDetail: View {
                     macros(m)
                     // il pulsante sta subito sotto i numeri: non serve scorrere tutti gli ingredienti per segnare il pasto
                     if m.eaten {
-                        Button { store.uneat(m) } label: { Label("ANNULLA", systemImage: "arrow.uturn.backward") }
-                            .buttonStyle(CardButton())
+                        Button { store.uneat(m) } label: {
+                            Label("ANNULLA", systemImage: "arrow.uturn.backward").font(.sport(17)).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(CardButton())
                     } else {
-                        Button { store.eat(m) } label: { Label("MANGIATO", systemImage: "checkmark") }
-                            .buttonStyle(LimeButton())
+                        Button { store.eat(m) } label: { Label("MANGIATO", systemImage: "checkmark").frame(maxWidth: .infinity) }
+                            .pulsantePrincipale()
                     }
                     ingredients(m)
                     if (m.alt?.count ?? 0) > 1 || !(store.snap?.miei ?? []).isEmpty {
@@ -781,19 +992,21 @@ struct MealDetail: View {
                 Tag(text: "Ingredienti", color: .secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                 ForEach(Array(ing.enumerated()), id: \.offset) { _, it in
                     // il nome senza le parentesi («Insalata mista cruda (lattuga, pomodori…)» → «Insalata mista cruda»): sul polso non c'è spazio
-                    HStack(alignment: .center, spacing: 6) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(it.n.components(separatedBy: " (").first ?? it.n).font(.system(size: 13, weight: .semibold))
-                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                            if let h = it.h, !h.isEmpty { Text(h).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }
+                    // il nome per intero (fino a 3 righe) e i grammi a destra: «Latte parzialmente scremato» non si tronca più
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(it.n.components(separatedBy: " (").first ?? it.n).font(.system(size: 13, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .lastTextBaseline, spacing: 4) {
+                            Text(it.h ?? "").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                            Spacer(minLength: 2)
+                            (Text("\(it.g)").font(.sport(19)).monospacedDigit().foregroundColor(.white) + Text(" \(it.u)").font(.system(size: 10)).foregroundColor(.secondary))
+                                .lineLimit(1).fixedSize()
                         }
-                        Spacer(minLength: 2)
-                        Text("\(it.g)").font(.sport(20)).monospacedDigit().foregroundColor(Palette.accento) + Text(" \(it.u)").font(.system(size: 10)).foregroundColor(.secondary)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .background(Palette.scheda, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
         } else {

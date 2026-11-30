@@ -245,7 +245,9 @@ enum Palette {
     static let accento = Color(red: 0.851, green: 0.859, blue: 0.855)   // argento
     static let fatto = Color(red: 0.310, green: 0.769, blue: 0.498)      // verde: serie fatta, pasto mangiato, creatina presa
     static let ink = Color(red: 0.071, green: 0.071, blue: 0.078)        // testo scuro sopra l'argento
-    static let p = Color(red: 0.867, green: 0.310, blue: 0.227)
-    static let c = Color(red: 0.847, green: 0.573, blue: 0.122)
-    static let f = Color(red: 0.184, green: 0.498, blue: 0.812)
+    // gli stessi dell'app iPhone (Tema.p, Tema.c, Tema.g)
+    static let p = Color(red: 1.000, green: 0.416, blue: 0.333)          // #FF6A55
+    static let c = Color(red: 0.949, green: 0.714, blue: 0.290)          // #F2B64A
+    static let f = Color(red: 0.357, green: 0.643, blue: 0.925)          // #5BA4EC
+    static let scheda = Color(red: 0.110, green: 0.110, blue: 0.122)     // #1C1C1F, le schede grigie dell'iPhone
 }
