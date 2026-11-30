@@ -325,39 +325,63 @@ struct SetEditor: View {
     }
 }
 
-// conto alla rovescia del recupero, con la serie dopo
+// Recupero, impostato come la schermata della serie: nome dell'esercizio e «RECUPERO» in alto, il tempo dentro un anello
+// argento che si svuota (come nell'isola dell'iPhone) con accanto la serie dopo, sotto i pulsanti della stessa forma
 struct RestView: View {
     let end: Date
+    var start: Date? = nil
     let next: String?
     var onLess: (() -> Void)?   // −15″: accorcia il recupero
     var onSkip: (() -> Void)?
     var onBack: (() -> Void)?   // ‹: torno a una serie già fatta per correggerla (durante il recupero)
+
+    // «Leg Press (Vision) · serie 2 · 270 lb × 9» → nome, «SERIE 2», «270 lb × 9»
+    private var parti: (nome: String, serie: String, carico: String) {
+        let p = (next ?? "").components(separatedBy: " · ")
+        return (p.first ?? "", p.count > 1 ? p[1].uppercased() : "", p.count > 2 ? p[2...].joined(separator: " · ") : "")
+    }
+
     var body: some View {
-        // lo schermo del SE 40 mm è basso: timer, serie dopo, due pulsanti e battito devono stare tutti senza scorrere
-        VStack(spacing: 5) {
-            Text(timerInterval: Date()...end, countsDown: true)
-                .font(.sport(42)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            if let next {
-                Text(next).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
-                    .minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 8).padding(.vertical, 5)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-            }
-            if onLess != nil || onSkip != nil {
-                HStack(spacing: 6) {
-                    if let onBack {
-                        Button(action: onBack) { Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold)) }
-                            .buttonStyle(PillButton(filled: false)).frame(width: 40)
-                            .accessibilityLabel("Serie precedente")
+        let inizio = min(start ?? end.addingTimeInterval(-90), end)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(parti.nome.isEmpty ? "RECUPERO" : shortName(parti.nome).uppercased()).font(.sport(19)).lineLimit(1).minimumScaleFactor(0.5)
+            Text("RECUPERO").font(.sport(14, .bold)).foregroundStyle(Palette.accento)
+            HStack(spacing: 8) {
+                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                    let totale = max(1, end.timeIntervalSince(inizio))
+                    let resto = max(0, end.timeIntervalSince(ctx.date))
+                    ZStack {
+                        Anello(valore: resto, totale: totale, spessore: 6, colore: Palette.accento)
+                        Text(timerInterval: ctx.date...max(ctx.date, end), countsDown: true)
+                            .font(.sport(24)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 9)
                     }
-                    if let onLess { Button("−15″", action: onLess).buttonStyle(PillButton(filled: false)) }
-                    if let onSkip { Button("SALTA", action: onSkip).buttonStyle(PillButton(filled: true)) }
+                }
+                .frame(width: 68, height: 68)
+                if !parti.serie.isEmpty || !parti.carico.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("PROSSIMA").font(.sport(11, .bold)).foregroundStyle(.secondary)
+                        Text(parti.serie).font(.sport(16)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(parti.carico).font(.sport(18)).lineLimit(2).minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            HeartLine()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if onLess != nil || onSkip != nil {
+                HStack(spacing: 5) {
+                    if let onBack {
+                        Button(action: onBack) { Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold)) }
+                            .buttonStyle(PillButton(filled: false, height: 32)).frame(width: 40)
+                            .accessibilityLabel("Serie precedente")
+                    }
+                    if let onLess { Button("−15″", action: onLess).buttonStyle(PillButton(filled: false, height: 32)) }
+                    if let onSkip { Button("SALTA", action: onSkip).buttonStyle(PillButton(filled: true, height: 32)) }
+                }
+            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
     }
 }
@@ -529,7 +553,7 @@ struct SessionView: View {
                                 TimerTempoView(t: t, nome: s.items[t.dove[0]].n, ora: ctx.date, onFerma: { store.fermaTempo() }, onAnnulla: { store.annullaTempo() })
                             }
                         } else if let end = s.restEnd, end > Date(), s.browsing != true {
-                            RestView(end: end, next: s.restNext, onLess: { store.addRest(-15) }, onSkip: { store.skipRest() },
+                            RestView(end: end, start: s.restStart, next: s.restNext, onLess: { store.addRest(-15) }, onSkip: { store.skipRest() },
                                      onBack: store.canMove(-1) ? { store.moveSet(-1) } : nil)
                         } else if let c = s.current {
                             let it = s.items[c[0]], set = it.sets[c[1]]
@@ -659,24 +683,27 @@ struct ExerciseList: View {
 
 // MARK: oggi
 
-// Una pagina sola che scorre con la corona: in cima la prossima cosa da fare in argento («Adesso», come sull'iPhone),
-// sotto le kcal di oggi con la barra di proteine, carboidrati e grassi, poi creatina, pasti e allenamento.
+// Tre pagine che si passano con la corona (dall'alto in basso): ALIMENTAZIONE · ORA · ALLENAMENTO. Si apre su ORA, al centro: la prossima cosa
+// da fare in argento (pasto con MANGIATO o allenamento con INIZIA). Sopra kcal, creatina e pasti; sotto le schede.
 struct TodayHome: View {
     @EnvironmentObject var store: WatchStore
     let s: WatchSnapshot
+    @State private var pagina = 1
 
     var body: some View {
-        // si legge lo stato aggiornato: dopo «Mangiato» o la creatina la pagina cambia da sola
+        // si legge lo stato aggiornato: dopo «Mangiato» o la creatina le pagine cambiano da sole
         let s = store.snap ?? self.s
-        ScrollView {
-            VStack(spacing: 8) {
-                AdessoPagina(s: s)
-                KcalRiga(s: s)
-                GiornataPagina(s: s)
+        TabView(selection: $pagina) {
+            AlimentazionePagina(s: s).tag(0)
+            ScrollView {
+                AdessoPagina(s: s).padding(.horizontal, 4)
             }
-            .padding(.horizontal, 4)   // niente scritte sul bordo curvo dello schermo
+            .navigationTitle("Ora")
+            .pageBackground(Palette.accento, 0.24)
+            .tag(1)
+            StartView(s: s).tag(2)
         }
-        .pageBackground(Palette.accento, 0.18)
+        .tabViewStyle(.verticalPage)   // si passa da una pagina all'altra con la corona
     }
 }
 
@@ -688,7 +715,7 @@ struct KcalRiga: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 (Text("\(s.kcal)").font(.sport(24)).monospacedDigit()
-                    + Text(" / \(s.kcalTarget) kcal").font(.sport(13, .bold)).foregroundColor(.secondary))
+                    + Text(" / \(s.kcalTarget)").font(.sport(14, .bold)).foregroundColor(.secondary))
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -814,65 +841,42 @@ struct AdessoPagina: View {
     }
 }
 
-// creatina, pasti di oggi e allenamento
-struct GiornataPagina: View {
+// alimentazione in uno schermo: kcal e macro, creatina, e PASTI che apre l'elenco di oggi
+struct AlimentazionePagina: View {
     @EnvironmentObject var store: WatchStore
     let s: WatchSnapshot
     var body: some View {
+        ScrollView {
             VStack(spacing: 6) {
+                KcalRiga(s: s)
                 Button { store.creatine() } label: {
                     HStack(spacing: 8) {
                         Image(systemName: s.crea ? "checkmark.circle.fill" : "pills.fill")
                             .font(.system(size: 17)).foregroundStyle(s.crea ? Palette.fatto : Palette.accento)
                         VStack(alignment: .leading, spacing: 0) {
                             Text("CREATINA").font(.sport(17)).lineLimit(1)
-                            Text(s.crea ? "presa oggi" : "3–5 g").font(.system(size: 10)).foregroundStyle(.secondary)
-                                .lineLimit(1).minimumScaleFactor(0.7)
+                            Text(s.crea ? "presa oggi" : "3–5 g").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
                 }
                 .buttonStyle(CardButton())
+                // l'elenco dei pasti si apre da qui: la pagina resta di uno schermo (il prossimo pasto è già nella pagina Ora)
                 NavigationLink { MealsPage(s: s) } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "fork.knife").font(.system(size: 15)).foregroundStyle(Palette.accento)
-                        Text("PASTI").font(.sport(17))
+                        Text("PASTI").font(.sport(17)).lineLimit(1).fixedSize()
                         Spacer(minLength: 4)
                         Text("\(s.meals.filter(\.eaten).count)/\(s.meals.count)").font(.sport(17)).monospacedDigit().foregroundStyle(.secondary)
+                            .lineLimit(1).fixedSize()
                     }
                 }
                 .buttonStyle(CardButton())
-                allenamento
             }
-    }
-
-    // l'allenamento di oggi in argento come sull'iPhone; fatto o riposo in grigio
-    @ViewBuilder private var allenamento: some View {
-        let fatto = s.doneToday == true
-        let argento = s.todayPlan != nil && !fatto
-        NavigationLink { StartView(s: s) } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(fatto ? "FATTO OGGI" : "ALLENAMENTO").font(.sport(12, .bold)).opacity(0.65)
-                    Text(s.todayPlan?.name.uppercased() ?? "RIPOSO").font(.sport(22)).lineLimit(1).minimumScaleFactor(0.6)
-                    if let p = s.todayPlan {
-                        Text("\(p.items.count) es. · \(p.setCount) serie").font(.system(size: 11)).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                }
-                Spacer(minLength: 4)
-                Image(systemName: fatto ? "checkmark.circle.fill" : s.todayPlan == nil ? "chevron.right" : "play.circle.fill")
-                    .font(.system(size: 24))
-                    .foregroundStyle(fatto ? Palette.fatto : (argento ? Palette.ink : Palette.accento))
-            }
-            .foregroundStyle(argento ? Palette.ink : .white)
-            .padding(.horizontal, 12).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if argento { Argento(raggio: 18) }
-                else { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.scheda) }
-            }
+            .padding(.horizontal, 4)
         }
-        .buttonStyle(.plain)
+        .navigationTitle("Alimentazione")
+        .pageBackground(Palette.accento, 0.12)
     }
 }
 
